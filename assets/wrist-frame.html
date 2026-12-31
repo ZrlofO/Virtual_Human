@@ -1,0 +1,78 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>손목의 로컬 좌표와 월드 좌표</title>
+<style>body{--background:#fff;--foreground:#182038;--border:#dde3ec;--viz-series-1:#2553b8;--viz-series-2:#bf5000;--viz-series-3:#067456;max-width:740px;margin:auto;padding:16px;color:var(--foreground);background:var(--background);font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}h1{font-size:21px}.viz-row,.viz-controls{display:flex;gap:14px;flex-wrap:wrap}.form-label{display:block;flex:1 1 135px}.form-range{display:block;width:100%;margin:12px 0;accent-color:var(--viz-series-1)}svg{user-select:none}.readings{padding-top:16px;border-top:1px solid var(--border)}</style>
+<body><h1>같은 손바닥 점을 두 좌표계에서 보기</h1><p>파란 H를 끌어 손목을 옮기고 주황 P를 끌어 회전해 봐. 아래 슬라이더로도 조절할 수 있어.</p>
+<div id="wrist-view" class="tabular-nums">
+<style>
+#wrist-view{--h:var(--viz-series-1);--p:var(--viz-series-2);--r:var(--viz-series-3)}
+#wrist-view svg{display:block;width:100%;overflow:visible}
+#wrist-view .marks{touch-action:none;cursor:grab}
+#wrist-view .marks:active{cursor:grabbing}
+#wrist-view .readings{display:flex;align-items:center;justify-content:space-evenly;gap:14px;flex-wrap:wrap;margin:12px 0}
+#wrist-view .matrix{position:relative;display:grid;grid-template-columns:repeat(3,3.4em);text-align:center;line-height:1.7;margin-top:6px}
+#wrist-view .matrix:before,#wrist-view .matrix:after{content:"";position:absolute;width:6px;top:0;bottom:0;border:1.5px solid var(--foreground)}
+#wrist-view .matrix:before{left:0;border-right:none}
+#wrist-view .matrix:after{right:0;border-left:none}
+#wrist-view .blue{color:var(--h)}
+#wrist-view .orange{color:var(--p)}
+#wrist-view .green{color:var(--r)}
+#wrist-view .coords{display:grid;grid-template-columns:auto auto auto;gap:9px 14px;text-align:center}
+</style>
+<div class="viz-row"><span class="blue">● 손목 H</span><span class="orange">◆ 손바닥 P</span><span class="green">↗ 로컬 축</span></div>
+<svg role="img" aria-label="월드 좌표계 안에서 손목 H를 중심으로 회전하는 손과 손바닥 점 P"></svg>
+<label class="form-label">손목 회전 <output class="green"></output>
+<input class="form-range" type="range" min="-180" max="180" step="1" value="90"></label>
+<div class="viz-controls">
+<label class="form-label">손목 X <output class="blue"></output><input class="form-range" type="range" min="2" max="4" step="0.1" value="3"></label>
+<label class="form-label">손목 Y <output class="blue"></output><input class="form-range" type="range" min="2" max="3" step="0.1" value="2"></label>
+</div>
+<div class="readings" aria-live="polite">
+<div><div style="text-align:center">T　<span class="green">회전 R</span>　<span class="blue">위치 t</span></div><div class="matrix"></div></div>
+<div class="coords"><span></span><span>로컬</span><span>월드</span>
+<span class="blue">H</span><span>(0, 0)</span><span class="blue" id="hw"></span>
+<span class="orange">P</span><span>(1, 0)</span><span class="orange" id="pw"></span></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('wrist-view'),svg=root.querySelector('svg'),inputs=[...root.querySelectorAll('input')],outputs=root.querySelectorAll('output');
+const fmt=n=>String(+n.toFixed(2)),values=()=>inputs.map(i=>i.valueAsNumber);
+let unit,ox,oy,drag=null;
+function render(){
+const [deg,x,y]=values(),a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),w=Math.max(280,svg.clientWidth);
+unit=Math.min((w-52)/6,65);ox=(w-6*unit)/2;oy=5*unit+19;
+const X=x=>ox+x*unit,Y=y=>oy-y*unit,h=X(x),k=Y(y),px=X(x+c),py=Y(y+s);
+svg.setAttribute('height',oy+27);
+const fg='var(--foreground)',r='var(--r)',b='var(--h)',p='var(--p)';
+const label=(xx,yy,t,color=fg)=>'<text x="'+xx+'" y="'+yy+'" fill="'+color+'" font-size="13" font-weight="500" text-anchor="middle" dominant-baseline="central">'+t+'</text>';
+const line=(x1,y1,x2,y2,col,sw=1)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="'+sw+'"/>';
+let art='';
+for(let i=0;i<=6;i++)art+=line(X(i),Y(0),X(i),Y(5),'var(--border)')+label(X(i),oy+15,i);
+for(let i=1;i<=5;i++)art+=line(X(0),Y(i),X(6),Y(i),'var(--border)')+label(ox-14,Y(i),i);
+art+=line(ox,oy,X(6)+6,oy,fg,1.5)+line(ox,oy,ox,Y(5)-6,fg,1.5)+label(X(6)+16,oy,'X')+label(ox-14,Y(5)-10,'Y');
+art+='<g transform="translate('+h+' '+k+') rotate('+(-deg)+') scale('+(unit/100)+')"><path d="M-47 -23 L0 -21 Q21 -22 37 -39 L70 -67 Q88 -74 84 -57 L65 -32 L155 -32 Q170 -22 155 -15 L109 -15 L177 -14 Q192 -6 177 3 L110 3 L165 5 Q180 14 165 21 L105 21 L145 24 Q158 33 144 40 L65 40 Q35 40 0 23 L-47 25Z" fill="color-mix(in srgb,var(--p) 14%,var(--background))" stroke="var(--p)" stroke-width="1.8" stroke-linejoin="round"/><path d="M0 -21 V23 M35 -36 Q70 -21 61 12" fill="none" stroke="var(--p)" opacity=".55"/></g>';
+art+='<g stroke-dasharray="5 4">'+line(ox,oy,h,k,b,2)+'</g>';
+const arrow=(u,v,len,t)=>{let dx=u*len*unit,dy=-v*len*unit;return line(h,k,h+dx,k+dy,r,2.4)+'<path transform="translate('+(h+dx)+' '+(k+dy)+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')" d="M0 0L-10 -4V4Z" fill="'+r+'"/>'+label(h+dx+u*13,k+dy-v*13,t,r)};
+art+=arrow(c,s,1.53,'xₕ')+arrow(-s,c,1.24,'yₕ');
+art+='<circle cx="'+h+'" cy="'+k+'" r="8" fill="'+b+'"/><path transform="translate('+px+' '+py+')" d="M0 -9L9 0L0 9L-9 0Z" fill="'+p+'"/>';
+art+=label(h+15*(s-c),k+15*(s+c),'H',b)+label(px+18*s,py+18*c,'P',p);
+for(const [id,xx,yy] of [['H',h,k],['P',px,py]])art+='<circle class="marks" data-point="'+id+'" cx="'+xx+'" cy="'+yy+'" r="'+Math.min(22,unit/2)+'" fill="transparent"/>';
+svg.innerHTML=art;
+outputs.forEach((e,i)=>e.textContent=values()[i]+(i?'':'°'));
+root.querySelector('#hw').textContent='('+x+', '+y+')';
+root.querySelector('#pw').textContent='('+fmt(x+c)+', '+fmt(y+s)+')';
+root.querySelector('.matrix').innerHTML=[c,-s,x,s,c,y,0,0,1].map((n,i)=>'<span class="'+(i>5?'':i%3===2?'blue':'green')+'">'+fmt(n)+'</span>').join('');
+}
+function save(){window.openai?.setWidgetState?.({modelContent:{wrist:values()},privateContent:null})?.catch(()=>{})}
+function restore(state){let a=state?.modelContent?.wrist;if(Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))inputs.forEach((el,i)=>el.value=a[i]);render()}
+svg.onpointerdown=e=>{const id=e.target.dataset.point;if(!id)return;svg.setPointerCapture(e.pointerId);drag=id};
+svg.onpointermove=e=>{if(!drag)return;let box=svg.getBoundingClientRect(),xx=(e.clientX-box.left-ox)/unit,yy=(oy-e.clientY+box.top)/unit;
+if(drag==='H'){inputs[1].value=xx;inputs[2].value=yy}else{let [,x,y]=values();inputs[0].value=Math.round(Math.atan2(yy-y,xx-x)*180/Math.PI)}render()};
+svg.onlostpointercapture=()=>{drag=null;save()};
+inputs.forEach(i=>{i.oninput=render;i.onchange=save});
+restore(window.openai?.widgetState);
+window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+new ResizeObserver(render).observe(root);
+})();
+</script>
+</div>
+
+</body></html>
